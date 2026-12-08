@@ -10,18 +10,15 @@ on:
 
 jobs:
   linux_tests:
+    name: PHP ${{ matrix.php }} - Linux
     runs-on: ubuntu-24.04
-
     strategy:
-      fail-fast: true
       matrix:
         php: ['8.4', '8.5']
 
-    name: PHP ${{ matrix.php }} - Linux
-
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -33,26 +30,23 @@ jobs:
       - name: Install dependencies
         uses: ramsey/composer-install@v4
         with:
-          composer-options: '--prefer-stable'
+          composer-options: --prefer-stable
 
-      - name: Execute tests
+      - name: Run tests
         uses: nick-fields/retry@v4
         with:
           timeout_minutes: 5
           max_attempts: 3
-          command: vendor/bin/phpunit --no-coverage
+          command: vendor/bin/phpunit
 
   windows_tests:
+    name: PHP ${{ matrix.php }} - Windows
     runs-on: windows-2022
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
     strategy:
-      fail-fast: true
       matrix:
         php: ['8.4', '8.5']
-
-    name: PHP ${{ matrix.php }} - Windows
 
     steps:
       - name: Set git to use LF
@@ -61,10 +55,14 @@ jobs:
           git config --global core.eol lf
 
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
+        env:
+          # The Windows runner can hold a PHP older than the latest patch, which
+          # roave/security-advisories refuses as soon as that patch fixes a vulnerability.
+          update: true
         with:
           php-version: ${{ matrix.php }}
           coverage: none
@@ -72,30 +70,30 @@ jobs:
       - name: Install dependencies
         uses: ramsey/composer-install@v4
         with:
-          composer-options: '--prefer-stable --ignore-platform-req=ext-posix'
+          composer-options: --prefer-stable --ignore-platform-req=ext-posix
 
-      - name: Set PHPUnit
+      - name: Check PHPUnit version
         shell: bash
         run: vendor/bin/phpunit --version
 
-      - name: Execute tests
+      - name: Run tests
         uses: nick-fields/retry@v4
         with:
           timeout_minutes: 5
           max_attempts: 3
-          command: vendor/bin/phpunit --no-coverage
+          command: vendor/bin/phpunit
 
   update_badge:
-    needs: linux_tests
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-24.04
     name: Update coverage badge
+    needs: linux_tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -107,15 +105,15 @@ jobs:
       - name: Install dependencies
         uses: ramsey/composer-install@v4
         with:
-          composer-options: '--prefer-stable'
+          composer-options: --prefer-stable
 
-      - name: Execute tests with coverage
-        run: vendor/bin/phpunit
+      - name: Run tests with coverage
+        run: vendor/bin/phpunit --coverage-clover clover.xml
 
       - name: Generate coverage badge
         uses: timkrase/phpunit-coverage-badge@v1.2.1
         with:
-          coverage_badge_path: 'badge-coverage.svg'
+          coverage_badge_path: badge-coverage.svg
           push_badge: false
 
       - name: Push badge to badge branch
